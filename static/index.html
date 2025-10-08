@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSE Test Frontend</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .tabs {
+            display: flex;
+            background: #f5f5f5;
+            border-bottom: 2px solid #ddd;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 15px 20px;
+            background: #f5f5f5;
+            border: none;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            border-right: 1px solid #ddd;
+        }
+
+        .tab:last-child {
+            border-right: none;
+        }
+
+        .tab:hover {
+            background: #e0e0e0;
+        }
+
+        .tab.active {
+            background: white;
+            color: #667eea;
+            border-bottom: 3px solid #667eea;
+        }
+
+        .tab-content {
+            display: none;
+            padding: 30px;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            font-size: 1em;
+            font-weight: 600;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6b7280;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #4b5563;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(107, 114, 128, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status::before {
+            content: '';
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .status.connected {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .status.connected::before {
+            background: #10b981;
+            animation: pulse 2s infinite;
+        }
+
+        .status.disconnected {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .status.disconnected::before {
+            background: #ef4444;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .event-log {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            border-radius: 8px;
+            padding: 20px;
+            max-height: 500px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.95em;
+            line-height: 1.6;
+        }
+
+        .event-log::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        .event-log::-webkit-scrollbar-track {
+            background: #2d2d2d;
+            border-radius: 8px;
+        }
+
+        .event-log::-webkit-scrollbar-thumb {
+            background: #667eea;
+            border-radius: 8px;
+        }
+
+        .event-log::-webkit-scrollbar-thumb:hover {
+            background: #5568d3;
+        }
+
+        .event-item {
+            margin-bottom: 15px;
+            padding: 12px;
+            background: #2d2d2d;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+        }
+
+        .event-item.error {
+            border-left-color: #ef4444;
+        }
+
+        .event-item.success {
+            border-left-color: #10b981;
+        }
+
+        .event-time {
+            color: #9ca3af;
+            font-size: 0.85em;
+        }
+
+        .event-type {
+            color: #fbbf24;
+            font-weight: 600;
+        }
+
+        .event-data {
+            margin-top: 8px;
+            color: #60a5fa;
+        }
+
+        .trigger-section {
+            background: #f9fafb;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+        }
+
+        .trigger-section h3 {
+            margin-bottom: 15px;
+            color: #374151;
+        }
+
+        .trigger-input {
+            width: 100%;
+            padding: 12px;
+            font-size: 1em;
+            border: 2px solid #d1d5db;
+            border-radius: 6px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            margin-bottom: 10px;
+            transition: border-color 0.3s ease;
+        }
+
+        .trigger-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .info-box {
+            background: #eff6ff;
+            border-left: 4px solid #3b82f6;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        .info-box h3 {
+            color: #1e40af;
+            margin-bottom: 8px;
+        }
+
+        .info-box p {
+            color: #1e3a8a;
+            line-height: 1.6;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            flex: 1;
+            min-width: 150px;
+            background: #f9fafb;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #6b7280;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 SSE Test Frontend</h1>
+            <p>Server-Sent Events のリアルタイム検証ツール</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('basic')">基本イベント</button>
+            <button class="tab" onclick="switchTab('custom')">カスタムイベント</button>
+            <button class="tab" onclick="switchTab('triggered')">トリガー型イベント</button>
+        </div>
+
+        <!-- 基本イベントタブ -->
+        <div id="basic" class="tab-content active">
+            <div class="info-box">
+                <h3>📡 基本イベントストリーム</h3>
+                <p>1秒ごとにタイムスタンプ付きイベントを受信します。カウンターが自動的にインクリメントされます。</p>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="basic-count">0</div>
+                    <div class="stat-label">受信イベント数</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="basic-last-id">-</div>
+                    <div class="stat-label">最新イベントID</div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-primary" id="basic-connect" onclick="connectBasic()">接続</button>
+                <button class="btn btn-danger" id="basic-disconnect" onclick="disconnectBasic()" disabled>切断</button>
+                <button class="btn btn-secondary" onclick="clearLog('basic')">ログクリア</button>
+                <span class="status disconnected" id="basic-status">未接続</span>
+            </div>
+
+            <div class="event-log" id="basic-log"></div>
+        </div>
+
+        <!-- カスタムイベントタブ -->
+        <div id="custom" class="tab-content">
+            <div class="info-box">
+                <h3>🎯 カスタムイベントタイプ</h3>
+                <p>heartbeat、update、notification の3種類のイベントタイプを2秒間隔で受信します。</p>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="custom-heartbeat">0</div>
+                    <div class="stat-label">Heartbeat</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="custom-update">0</div>
+                    <div class="stat-label">Update</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="custom-notification">0</div>
+                    <div class="stat-label">Notification</div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-primary" id="custom-connect" onclick="connectCustom()">接続</button>
+                <button class="btn btn-danger" id="custom-disconnect" onclick="disconnectCustom()" disabled>切断</button>
+                <button class="btn btn-secondary" onclick="clearLog('custom')">ログクリア</button>
+                <span class="status disconnected" id="custom-status">未接続</span>
+            </div>
+
+            <div class="event-log" id="custom-log"></div>
+        </div>
+
+        <!-- トリガー型イベントタブ -->
+        <div id="triggered" class="tab-content">
+            <div class="info-box">
+                <h3>⚡ トリガー型イベント</h3>
+                <p>トリガーボタンでイベントを送信し、SSE経由でリアルタイムに受信します。</p>
+            </div>
+
+            <div class="trigger-section">
+                <h3>イベントをトリガー</h3>
+                <textarea
+                    class="trigger-input"
+                    id="trigger-payload"
+                    rows="4"
+                    placeholder='{"action": "test", "value": 123}'
+                >{"action": "test", "message": "Hello from frontend!"}</textarea>
+                <button class="btn btn-primary" onclick="sendTrigger()">📤 イベント送信</button>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="triggered-count">0</div>
+                    <div class="stat-label">受信イベント数</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="triggered-sent">0</div>
+                    <div class="stat-label">送信イベント数</div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-primary" id="triggered-connect" onclick="connectTriggered()">接続</button>
+                <button class="btn btn-danger" id="triggered-disconnect" onclick="disconnectTriggered()" disabled>切断</button>
+                <button class="btn btn-secondary" onclick="clearLog('triggered')">ログクリア</button>
+                <span class="status disconnected" id="triggered-status">未接続</span>
+            </div>
+
+            <div class="event-log" id="triggered-log"></div>
+        </div>
+    </div>
+
+    <script>
+        // EventSource インスタンス
+        let basicEventSource = null;
+        let customEventSource = null;
+        let triggeredEventSource = null;
+
+        // 統計カウンター
+        let basicCount = 0;
+        let customCounts = { heartbeat: 0, update: 0, notification: 0 };
+        let triggeredCount = 0;
+        let triggeredSent = 0;
+
+        // タブ切り替え
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            event.target.classList.add('active');
+            document.getElementById(tabName).classList.add('active');
+        }
+
+        // ログに追加
+        function addLog(logId, message, type = 'info') {
+            const log = document.getElementById(`${logId}-log`);
+            const time = new Date().toLocaleTimeString('ja-JP');
+            const eventItem = document.createElement('div');
+            eventItem.className = `event-item ${type}`;
+            eventItem.innerHTML = `
+                <div class="event-time">${time}</div>
+                <div>${message}</div>
+            `;
+            log.insertBefore(eventItem, log.firstChild);
+        }
+
+        // ログクリア
+        function clearLog(logId) {
+            document.getElementById(`${logId}-log`).innerHTML = '';
+        }
+
+        // 基本イベント接続
+        function connectBasic() {
+            if (basicEventSource) return;
+
+            basicEventSource = new EventSource('/events');
+
+            basicEventSource.onopen = () => {
+                document.getElementById('basic-status').className = 'status connected';
+                document.getElementById('basic-status').textContent = '接続中';
+                document.getElementById('basic-connect').disabled = true;
+                document.getElementById('basic-disconnect').disabled = false;
+                addLog('basic', '✅ <span class="event-type">接続成功</span>', 'success');
+            };
+
+            basicEventSource.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                basicCount++;
+                document.getElementById('basic-count').textContent = basicCount;
+                document.getElementById('basic-last-id').textContent = event.lastEventId || '-';
+
+                addLog('basic', `
+                    <span class="event-type">EVENT</span> [ID: ${event.lastEventId}]
+                    <div class="event-data">${JSON.stringify(data, null, 2)}</div>
+                `);
+            };
+
+            basicEventSource.onerror = (error) => {
+                addLog('basic', '❌ <span class="event-type">接続エラー</span>', 'error');
+                disconnectBasic();
+            };
+        }
+
+        // 基本イベント切断
+        function disconnectBasic() {
+            if (basicEventSource) {
+                basicEventSource.close();
+                basicEventSource = null;
+            }
+            document.getElementById('basic-status').className = 'status disconnected';
+            document.getElementById('basic-status').textContent = '未接続';
+            document.getElementById('basic-connect').disabled = false;
+            document.getElementById('basic-disconnect').disabled = true;
+            addLog('basic', '🔌 <span class="event-type">切断</span>');
+        }
+
+        // カスタムイベント接続
+        function connectCustom() {
+            if (customEventSource) return;
+
+            customEventSource = new EventSource('/events/custom');
+
+            customEventSource.onopen = () => {
+                document.getElementById('custom-status').className = 'status connected';
+                document.getElementById('custom-status').textContent = '接続中';
+                document.getElementById('custom-connect').disabled = true;
+                document.getElementById('custom-disconnect').disabled = false;
+                addLog('custom', '✅ <span class="event-type">接続成功</span>', 'success');
+            };
+
+            // Heartbeat イベント
+            customEventSource.addEventListener('heartbeat', (event) => {
+                const data = JSON.parse(event.data);
+                customCounts.heartbeat++;
+                document.getElementById('custom-heartbeat').textContent = customCounts.heartbeat;
+
+                addLog('custom', `
+                    <span class="event-type">HEARTBEAT</span> [ID: ${event.lastEventId}]
+                    <div class="event-data">${JSON.stringify(data, null, 2)}</div>
+                `);
+            });
+
+            // Update イベント
+            customEventSource.addEventListener('update', (event) => {
+                const data = JSON.parse(event.data);
+                customCounts.update++;
+                document.getElementById('custom-update').textContent = customCounts.update;
+
+                addLog('custom', `
+                    <span class="event-type">UPDATE</span> [ID: ${event.lastEventId}]
+                    <div class="event-data">${JSON.stringify(data, null, 2)}</div>
+                `);
+            });
+
+            // Notification イベント
+            customEventSource.addEventListener('notification', (event) => {
+                const data = JSON.parse(event.data);
+                customCounts.notification++;
+                document.getElementById('custom-notification').textContent = customCounts.notification;
+
+                addLog('custom', `
+                    <span class="event-type">NOTIFICATION</span> [ID: ${event.lastEventId}]
+                    <div class="event-data">${JSON.stringify(data, null, 2)}</div>
+                `);
+            });
+
+            customEventSource.onerror = (error) => {
+                addLog('custom', '❌ <span class="event-type">接続エラー</span>', 'error');
+                disconnectCustom();
+            };
+        }
+
+        // カスタムイベント切断
+        function disconnectCustom() {
+            if (customEventSource) {
+                customEventSource.close();
+                customEventSource = null;
+            }
+            document.getElementById('custom-status').className = 'status disconnected';
+            document.getElementById('custom-status').textContent = '未接続';
+            document.getElementById('custom-connect').disabled = false;
+            document.getElementById('custom-disconnect').disabled = true;
+            addLog('custom', '🔌 <span class="event-type">切断</span>');
+        }
+
+        // トリガー型イベント接続
+        function connectTriggered() {
+            if (triggeredEventSource) return;
+
+            triggeredEventSource = new EventSource('/events/triggered');
+
+            triggeredEventSource.onopen = () => {
+                document.getElementById('triggered-status').className = 'status connected';
+                document.getElementById('triggered-status').textContent = '接続中';
+                document.getElementById('triggered-connect').disabled = true;
+                document.getElementById('triggered-disconnect').disabled = false;
+                addLog('triggered', '✅ <span class="event-type">接続成功</span>', 'success');
+            };
+
+            // トリガーされたイベント
+            triggeredEventSource.addEventListener('triggered', (event) => {
+                const data = JSON.parse(event.data);
+                triggeredCount++;
+                document.getElementById('triggered-count').textContent = triggeredCount;
+
+                addLog('triggered', `
+                    <span class="event-type">TRIGGERED</span> [ID: ${event.lastEventId}]
+                    <div class="event-data">${JSON.stringify(data, null, 2)}</div>
+                `, 'success');
+            });
+
+            // キープアライブイベント
+            triggeredEventSource.addEventListener('keepalive', (event) => {
+                addLog('triggered', `<span class="event-type">KEEPALIVE</span> 接続維持中...`);
+            });
+
+            triggeredEventSource.onerror = (error) => {
+                addLog('triggered', '❌ <span class="event-type">接続エラー</span>', 'error');
+                disconnectTriggered();
+            };
+        }
+
+        // トリガー型イベント切断
+        function disconnectTriggered() {
+            if (triggeredEventSource) {
+                triggeredEventSource.close();
+                triggeredEventSource = null;
+            }
+            document.getElementById('triggered-status').className = 'status disconnected';
+            document.getElementById('triggered-status').textContent = '未接続';
+            document.getElementById('triggered-connect').disabled = false;
+            document.getElementById('triggered-disconnect').disabled = true;
+            addLog('triggered', '🔌 <span class="event-type">切断</span>');
+        }
+
+        // イベント送信
+        async function sendTrigger() {
+            const payloadText = document.getElementById('trigger-payload').value;
+
+            try {
+                const payload = JSON.parse(payloadText);
+
+                const response = await fetch('/trigger', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.ok) {
+                    triggeredSent++;
+                    document.getElementById('triggered-sent').textContent = triggeredSent;
+                    const result = await response.json();
+                    addLog('triggered', `
+                        <span class="event-type">📤 送信成功</span>
+                        <div class="event-data">${JSON.stringify(result, null, 2)}</div>
+                    `, 'success');
+                } else {
+                    addLog('triggered', '❌ <span class="event-type">送信失敗</span>', 'error');
+                }
+            } catch (error) {
+                addLog('triggered', `❌ <span class="event-type">エラー</span>: ${error.message}`, 'error');
+            }
+        }
+
+        // ページを離れる前にすべての接続を閉じる
+        window.addEventListener('beforeunload', () => {
+            disconnectBasic();
+            disconnectCustom();
+            disconnectTriggered();
+        });
+    </script>
+</body>
+</html>
